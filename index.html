@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>概率密度关系交互式可视化</title>
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 15px;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #666;
+        }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 420px;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card-header {
+            padding: 20px 25px;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 20px 20px 0 0;
+        }
+        
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #667eea;
+        }
+        
+        .card-body {
+            padding: 25px;
+        }
+        
+        .plot-3d {
+            height: 600px;
+            border-radius: 15px;
+        }
+        
+        .controls-container {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+        
+        .variable-switcher {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 5px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 12px;
+        }
+        
+        .var-btn {
+            padding: 12px 0;
+            border: none;
+            background: transparent;
+            color: #555;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .var-btn:hover {
+            background: rgba(102, 126, 234, 0.1);
+        }
+        
+        .var-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .param-group {
+            background: rgba(102, 126, 234, 0.05);
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 3px solid #667eea;
+        }
+        
+        .param-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .param-name {
+            font-size: 1rem;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        .param-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+        
+        .slider {
+            width: 100%;
+            height: 6px;
+            -webkit-appearance: none;
+            background: rgba(102, 126, 234, 0.2);
+            border-radius: 3px;
+            outline: none;
+            margin-bottom: 8px;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+        
+        .slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+        
+        .param-description {
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.5;
+        }
+        
+        .formula-box {
+            background: rgba(102, 126, 234, 0.05);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+        }
+        
+        .formula-title {
+            font-size: 0.9rem;
+            color: #667eea;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .formula {
+            text-align: center;
+        }
+        
+        .plot-2d {
+            height: 500px;
+            border-radius: 15px;
+        }
+        
+        .status-indicator {
+            text-align: center;
+            padding: 15px 20px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+        }
+        
+        .status-text {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #667eea;
+        }
+        
+        .status-subtext {
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .relationship-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .relationship-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+        
+        .relationship-card {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 25px;
+            border-radius: 15px;
+            border-left: 4px solid;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        
+        .relationship-card.type-1 {
+            border-left-color: #667eea;
+        }
+        
+        .relationship-card.type-2 {
+            border-left-color: #f59e0b;
+        }
+        
+        .relationship-card.type-3 {
+            border-left-color: #10b981;
+        }
+        
+        .relationship-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .relationship-formula {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        
+        .relationship-description {
+            color: #555;
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+        
+        .highlight {
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .visualization-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .controls-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+        }
+        
+        .controls-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .param-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .area-annotation {
+            position: absolute;
+            background: rgba(102, 126, 234, 0.9);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        /* 📱 二维码交互样式 */
+        .qr-wrapper {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .qr-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .qr-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .qr-popup {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            margin-bottom: 15px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .qr-popup.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .qr-popup h4 {
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 0.9rem;
+        }
+
+        .qr-note {
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 8px;
+            max-width: 150px;
+            line-height: 1.3;
+        }
+
+        @media (max-width: 1400px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .visualization-grid { grid-template-columns: 1fr; }
+            .param-row { grid-template-columns: repeat(2, 1fr); }
+        }
+        
+        @media (max-width: 768px) {
+            h1 { font-size: 2rem; }
+            .subtitle { font-size: 1rem; }
+            .visualization-grid { gap: 20px; }
+            .relationship-grid { grid-template-columns: 1fr; }
+            .param-row { grid-template-columns: 1fr; }
+            .qr-wrapper { bottom: 15px; right: 15px; } /* 移动端二维码按钮位置微调 */
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 概率密度关系交互式可视化</h1>
+            <p class="subtitle">探索联合分布、边缘分布与条件分布的数学关系</p>
+        </div>
+        
+        <div class="status-indicator">
+            <div class="status-text" id="current-mode">当前视图: \(X\) 变量 - 条件分布 \(f(y|x_0)\)</div>
+            <div class="status-subtext">通过切换按钮和滑块探索不同的概率密度关系</div>
+        </div>
+        
+        <div class="visualization-grid">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">🎲 联合概率密度 \(f(x,y)\) - 3D曲面</div>
+                </div>
+                <div class="card-body">
+                    <div id="joint-plot" class="plot-3d"></div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title" id="title-conditional">📉 条件概率密度 \(f(y|x_0)\)</div>
+                </div>
+                <div class="card-body" style="position: relative;">
+                    <div id="conditional-plot" class="plot-2d"></div>
+                    <div id="area-annotation" class="area-annotation" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls-panel">
+            <h2 class="controls-title">⚙️ 参数控制面板</h2>
+            <div class="controls-container">
+                <div>
+                    <div style="font-weight: 600; margin-bottom: 10px; color: #333;">选择分析变量:</div>
+                    <div class="variable-switcher">
+                        <button class="var-btn active" id="btn-x">\(X\) 变量视图</button>
+                        <button class="var-btn" id="btn-y">\(Y\) 变量视图</button>
+                    </div>
+                </div>
+                
+                <div class="param-row">
+                    <div class="param-group" style="margin-bottom: 0;">
+                        <div class="param-label">
+                            <span class="param-name">相关系数 \(\rho\)</span>
+                            <span class="param-value" id="val-rho">0.5</span>
+                        </div>
+                        <input type="range" class="slider" id="slider-rho" min="-0.9" max="0.9" step="0.1" value="0.5">
+                        <p class="param-description">控制\(X\)和\(Y\)的线性相关性</p>
+                    </div>
+                    
+                    <div class="param-group" style="margin-bottom: 0;">
+                        <div class="param-label">
+                            <span class="param-name">\(X\) 标准差 \(\sigma_X\)</span>
+                            <span class="param-value" id="val-sigmax">1.0</span>
+                        </div>
+                        <input type="range" class="slider" id="slider-sigmax" min="0.5" max="2.0" step="0.1" value="1.0">
+                        <p class="param-description">控制\(X\)变量的离散程度</p>
+                    </div>
+                    
+                    <div class="param-group" style="margin-bottom: 0;">
+                        <div class="param-label">
+                            <span class="param-name">\(Y\) 标准差 \(\sigma_Y\)</span>
+                            <span class="param-value" id="val-sigmay">2.0</span>
+                        </div>
+                        <input type="range" class="slider" id="slider-sigmay" min="0.5" max="2.0" step="0.1" value="2.0">
+                        <p class="param-description">控制\(Y\)变量的离散程度</p>
+                    </div>
+                    
+                    <div class="param-group" style="margin-bottom: 0;">
+                        <div class="param-label">
+                            <span class="param-name" id="label-slice">截面位置 \(x_0\)</span>
+                            <span class="param-value" id="val-slice">0.0</span>
+                        </div>
+                        <input type="range" class="slider" id="slider-slice" min="-2.5" max="2.5" step="0.1" value="0.0">
+                        <p class="param-description" id="desc-slice">固定\(x_0\)值,查看条件概率 \(f(y|x_0)\)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="relationship-panel">
+            <h2 style="font-size: 1.8rem; font-weight: 700; color: #667eea; text-align: center; margin-bottom: 10px;">
+                数学关系说明
+            </h2>
+            <p style="text-align: center; color: #666; margin-bottom: 30px;">
+                理解三种概率密度之间的核心数学关系
+            </p>
+            
+            <div class="relationship-grid">
+                <div class="relationship-card type-1">
+                    <div class="relationship-title">🔵 联合分布 → 边缘分布</div>
+                    <div class="relationship-formula">
+                        $$f_X(x) = \int_{-\infty}^{+\infty} f(x,y) \, dy$$
+                    </div>
+                    <div class="relationship-formula">
+                        $$f_Y(y) = \int_{-\infty}^{+\infty} f(x,y) \, dx$$
+                    </div>
+                    <p class="relationship-description">
+                        <span class="highlight">边缘化操作</span>: 对联合概率密度在另一个变量上积分,消去该变量,得到单变量的概率分布。
+                        在3D图中,边缘分布相当于将曲面投影到对应坐标轴。
+                    </p>
+                </div>
+                
+                <div class="relationship-card type-2">
+                    <div class="relationship-title">🟡 联合分布 → 条件分布</div>
+                    <div class="relationship-formula">
+                        $$f(y|x) = \frac{f(x,y)}{f_X(x)}$$
+                    </div>
+                    <div class="relationship-formula">
+                        $$f(x|y) = \frac{f(x,y)}{f_Y(y)}$$
+                    </div>
+                    <p class="relationship-description">
+                        <span class="highlight">条件化操作</span>: 给定一个变量的值后,另一个变量的概率分布。
+                        条件分布通过联合密度除以边缘密度得到,等价于在3D曲面上沿固定值切割得到的归一化截面。
+                    </p>
+                </div>
+                
+                <div class="relationship-card type-3">
+                    <div class="relationship-title">🟢 乘法公式</div>
+                    <div class="relationship-formula">
+                        $$f(x,y) = f(y|x) \cdot f_X(x)$$
+                    </div>
+                    <div class="relationship-formula">
+                        $$f(x,y) = f(x|y) \cdot f_Y(y)$$
+                    </div>
+                    <p class="relationship-description">
+                        <span class="highlight">联合分布的分解</span>: 联合概率密度可以分解为条件密度与边缘密度的乘积。
+                        这是贝叶斯定理的基础,也是从已知分布构造联合分布的关键。
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="qr-wrapper">
+        <div class="qr-popup" id="qr-popup">
+            <h4>微信扫码手机互动</h4>
+            <div id="qrcode"></div>
+            <p class="qr-note">确保手机和电脑在同一WiFi下<br>或已部署到公网</p>
+        </div>
+        <button class="qr-btn" onclick="toggleQR()" title="手机扫码互动">
+            📱
+        </button>
+    </div>
+
+    <script>
+        let params = {
+            rho: 0.5,
+            sigmaX: 1.0,
+            sigmaY: 2.0,
+            slicePos: 0.0,
+            mode: 'x'
+        };
+        
+        // --- 核心数学与绘图逻辑 ---
+        
+        function calculateJointSliceArea() {
+            const range = 3;
+            const step = 0.05;
+            let area = 0;
+            
+            if (params.mode === 'x') {
+                let prevY = -range;
+                let prevDensity = bivariateNormal(params.slicePos, prevY, params.rho, params.sigmaX, params.sigmaY);
+                for (let yi = -range + step; yi <= range; yi += step) {
+                    const density = bivariateNormal(params.slicePos, yi, params.rho, params.sigmaX, params.sigmaY);
+                    area += (density + prevDensity) * 0.5 * step;
+                    prevDensity = density;
+                    prevY = yi;
+                }
+            } else {
+                let prevX = -range;
+                let prevDensity = bivariateNormal(prevX, params.slicePos, params.rho, params.sigmaX, params.sigmaY);
+                for (let xi = -range + step; xi <= range; xi += step) {
+                    const density = bivariateNormal(xi, params.slicePos, params.rho, params.sigmaX, params.sigmaY);
+                    area += (density + prevDensity) * 0.5 * step;
+                    prevDensity = density;
+                    prevX = xi;
+                }
+            }
+            return area;
+        }
+        
+        function bivariateNormal(x, y, rho, sx, sy) {
+            const rho2 = rho * rho;
+            const z = (x*x/(sx*sx) - 2*rho*x*y/(sx*sy) + y*y/(sy*sy)) / (2*(1-rho2));
+            return Math.exp(-z) / (2*Math.PI*sx*sy*Math.sqrt(1-rho2));
+        }
+        
+        function conditionalNormal(y, x, rho, sx, sy) {
+            const mean = rho * (sy/sx) * x;
+            const variance = sy * sy * (1 - rho*rho);
+            return Math.exp(-(y-mean)*(y-mean)/(2*variance)) / (Math.sqrt(2*Math.PI*variance));
+        }
+        
+        function generate3DData() {
+            const x = [], y = [], z = [];
+            const range = 3, step = 0.15;
+            for (let xi = -range; xi <= range; xi += step) {
+                const rowX = [], rowY = [], rowZ = [];
+                for (let yi = -range; yi <= range; yi += step) {
+                    rowX.push(xi);
+                    rowY.push(yi);
+                    rowZ.push(bivariateNormal(xi, yi, params.rho, params.sigmaX, params.sigmaY));
+                }
+                x.push(rowX);
+                y.push(rowY);
+                z.push(rowZ);
+            }
+            return {x, y, z};
+        }
+        
+        function plot3D() {
+            const data = generate3DData();
+            const surfaceTrace = {
+                type: 'surface',
+                x: data.x, y: data.y, z: data.z,
+                colorscale: 'Viridis',
+                showscale: true,
+                opacity: 0.9,
+                name: '联合密度',
+                contours: {
+                    z: { show: true, usecolormap: true, highlightcolor: "#42f462", project: {z: true} }
+                }
+            };
+            
+            const sliceX = [], sliceY = [], sliceZ = [];
+            const range = 3, step = 0.1;
+            
+            if (params.mode === 'x') {
+                for (let yi = -range; yi <= range; yi += step) {
+                    sliceX.push(params.slicePos);
+                    sliceY.push(yi);
+                    sliceZ.push(bivariateNormal(params.slicePos, yi, params.rho, params.sigmaX, params.sigmaY));
+                }
+            } else {
+                for (let xi = -range; xi <= range; xi += step) {
+                    sliceX.push(xi);
+                    sliceY.push(params.slicePos);
+                    sliceZ.push(bivariateNormal(xi, params.slicePos, params.rho, params.sigmaX, params.sigmaY));
+                }
+            }
+            
+            const sliceTrace = {
+                type: 'scatter3d',
+                mode: 'lines',
+                x: sliceX, y: sliceY, z: sliceZ,
+                line: {color: '#f59e0b', width: 8},
+                name: '条件截面'
+            };
+            
+            const layout = {
+                scene: {
+                    xaxis: {title: 'X', range: [-3, 3]},
+                    yaxis: {title: 'Y', range: [-3, 3]},
+                    zaxis: {title: '概率密度'},
+                    camera: {eye: {x: 1.5, y: 1.5, z: 0.8}},
+                    aspectratio: {x: 1, y: 1, z: 0.3},
+                    aspectmode: 'manual'
+                },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                margin: {l: 0, r: 0, b: 0, t: 0},
+                showlegend: true,
+                legend: {x: 0.7, y: 0.9}
+            };
+            
+            Plotly.newPlot('joint-plot', [surfaceTrace, sliceTrace], layout, {responsive: true});
+        }
+        
+        function plotConditional() {
+            const x = [], yCond = [], yJoint = [];
+            const range = 3, step = 0.05;
+            
+            if (params.mode === 'x') {
+                for (let yi = -range; yi <= range; yi += step) {
+                    x.push(yi);
+                    yCond.push(conditionalNormal(yi, params.slicePos, params.rho, params.sigmaX, params.sigmaY));
+                    yJoint.push(bivariateNormal(params.slicePos, yi, params.rho, params.sigmaX, params.sigmaY));
+                }
+            } else {
+                for (let xi = -range; xi <= range; xi += step) {
+                    x.push(xi);
+                    const mean = params.rho * (params.sigmaX/params.sigmaY) * params.slicePos;
+                    const variance = params.sigmaX * params.sigmaX * (1 - params.rho*params.rho);
+                    yCond.push(Math.exp(-(xi-mean)*(xi-mean)/(2*variance)) / (Math.sqrt(2*Math.PI*variance)));
+                    yJoint.push(bivariateNormal(xi, params.slicePos, params.rho, params.sigmaX, params.sigmaY));
+                }
+            }
+            
+            const jointArea = calculateJointSliceArea();
+            
+            const trace1 = {
+                x: x, y: yCond, type: 'scatter', mode: 'lines', fill: 'tozeroy',
+                line: {color: '#f59e0b', width: 3},
+                fillcolor: 'rgba(245, 158, 11, 0.3)',
+                name: '条件密度'
+            };
+            
+            const trace2 = {
+                x: x, y: yJoint, type: 'scatter', mode: 'lines',
+                line: {color: '#667eea', width: 2, dash: 'dot'},
+                name: `联合密度切片 (面积=${jointArea.toFixed(4)})`,
+                fill: 'tozeroy', fillcolor: 'rgba(102, 126, 234, 0.1)'
+            };
+            
+            const layout = {
+                xaxis: {title: params.mode === 'x' ? 'Y' : 'X'},
+                yaxis: {title: '概率密度'},
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(255,255,255,0.8)',
+                margin: {l: 60, r: 20, b: 50, t: 20},
+                showlegend: true,
+                legend: {x: 0.05, y: 0.95},
+                annotations: [
+                    {
+                        x: 0, y: Math.max(...yJoint) * 0.8,
+                        text: `联合切片面积 = ${jointArea.toFixed(4)}`,
+                        showarrow: false,
+                        font: {size: 14, color: '#667eea', weight: 'bold'},
+                        bgcolor: 'rgba(255, 255, 255, 0.8)',
+                        bordercolor: '#667eea', borderwidth: 2, borderpad: 4
+                    }
+                ]
+            };
+            
+            Plotly.newPlot('conditional-plot', [trace1, trace2], layout, {responsive: true});
+            updateAreaAnnotation(jointArea);
+        }
+        
+        function updateAreaAnnotation(area) {
+            const annotation = document.getElementById('area-annotation');
+            annotation.textContent = `联合切片面积 = ${area.toFixed(4)}`;
+            annotation.style.display = 'block';
+            const plotContainer = document.querySelector('#conditional-plot');
+            if (plotContainer) {
+                annotation.style.top = '20px';
+                annotation.style.right = '20px';
+            }
+        }
+        
+        function updateUI() {
+            if (params.mode === 'x') {
+                document.getElementById('current-mode').innerHTML = '当前视图: \\(X\\) 变量 - 条件分布 \\(f(y|x_0)\\)';
+                document.getElementById('title-conditional').innerHTML = '📉 条件概率密度 \\(f(y|x_0)\\)';
+                document.getElementById('label-slice').innerHTML = '截面位置 \\(x_0\\)';
+                document.getElementById('desc-slice').innerHTML = '固定\\(x_0\\)值,查看条件概率 \\(f(y|x_0)\\)';
+            } else {
+                document.getElementById('current-mode').innerHTML = '当前视图: \\(Y\\) 变量 - 条件分布 \\(f(x|y_0)\\)';
+                document.getElementById('title-conditional').innerHTML = '📉 条件概率密度 \\(f(x|y_0)\\)';
+                document.getElementById('label-slice').innerHTML = '截面位置 \\(y_0\\)';
+                document.getElementById('desc-slice').innerHTML = '固定\\(y_0\\)值,查看条件概率 \\(f(x|y_0)\\)';
+            }
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+        
+        function updateAllPlots() {
+            plot3D();
+            plotConditional();
+        }
+        
+        // --- 事件监听 ---
+        document.getElementById('slider-rho').addEventListener('input', function(e) {
+            params.rho = parseFloat(e.target.value);
+            document.getElementById('val-rho').textContent = params.rho.toFixed(1);
+            updateAllPlots();
+        });
+        
+        document.getElementById('slider-sigmax').addEventListener('input', function(e) {
+            params.sigmaX = parseFloat(e.target.value);
+            document.getElementById('val-sigmax').textContent = params.sigmaX.toFixed(1);
+            updateAllPlots();
+        });
+        
+        document.getElementById('slider-sigmay').addEventListener('input', function(e) {
+            params.sigmaY = parseFloat(e.target.value);
+            document.getElementById('val-sigmay').textContent = params.sigmaY.toFixed(1);
+            updateAllPlots();
+        });
+        
+        document.getElementById('slider-slice').addEventListener('input', function(e) {
+            params.slicePos = parseFloat(e.target.value);
+            document.getElementById('val-slice').textContent = params.slicePos.toFixed(1);
+            updateAllPlots();
+        });
+        
+        document.getElementById('btn-x').addEventListener('click', function() {
+            if (params.mode !== 'x') {
+                params.mode = 'x';
+                document.getElementById('btn-x').classList.add('active');
+                document.getElementById('btn-y').classList.remove('active');
+                updateUI();
+                updateAllPlots();
+            }
+        });
+        
+        document.getElementById('btn-y').addEventListener('click', function() {
+            if (params.mode !== 'y') {
+                params.mode = 'y';
+                document.getElementById('btn-y').classList.add('active');
+                document.getElementById('btn-x').classList.remove('active');
+                updateUI();
+                updateAllPlots();
+            }
+        });
+        
+        // --- 初始化 & 二维码逻辑 ---
+        
+        window.addEventListener('load', function() {
+            setTimeout(function() {
+                updateUI();
+                updateAllPlots();
+                
+                // 生成二维码
+                // 注意：如果直接在本地作为文件打开(file://)，手机扫描是无法访问的
+                // 必须通过本地服务器(localhost/IP)或部署到公网访问
+                const currentUrl = window.location.href;
+                new QRCode(document.getElementById("qrcode"), {
+                    text: currentUrl,
+                    width: 150,
+                    height: 150,
+                    colorDark : "#667eea",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+            }, 500);
+        });
+        
+        window.addEventListener('resize', function() {
+            Plotly.Plots.resize(document.getElementById('joint-plot'));
+            Plotly.Plots.resize(document.getElementById('conditional-plot'));
+        });
+
+        // 切换二维码显示
+        function toggleQR() {
+            const popup = document.getElementById('qr-popup');
+            popup.classList.toggle('show');
+        }
+        
+        // 点击页面其他地方关闭二维码
+        document.addEventListener('click', function(event) {
+            const popup = document.getElementById('qr-popup');
+            const btn = document.querySelector('.qr-btn');
+            if (!popup.contains(event.target) && !btn.contains(event.target) && popup.classList.contains('show')) {
+                popup.classList.remove('show');
+            }
+        });
+    </script>
+</body>
+</html>
